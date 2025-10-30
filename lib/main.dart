@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:hangman_game_tut/ui/colors.dart';
-import 'package:hangman_game_tut/ui/widget/figure_image.dart';
-import 'package:hangman_game_tut/ui/widget/letter.dart';
 import 'package:hangman_game_tut/utils/game.dart';
 
 void main() {
@@ -27,9 +25,7 @@ class HomeApp extends StatefulWidget {
 }
 
 class _HomeAppState extends State<HomeApp> {
-  //choosing the game word
-  String word = "Flutter".toUpperCase();
-  //Create a list that contains the Alphabet, or you can just copy and paste it
+  //Create a list that contains the Alphabet
   List<String> alphabets = [
     "A",
     "B",
@@ -58,52 +54,126 @@ class _HomeAppState extends State<HomeApp> {
     "Y",
     "Z"
   ];
+  
+  @override
+  void initState() {
+    super.initState();
+    Game.initializeGame();
+  }
+  
+  void _restartGame() {
+    setState(() {
+      Game.initializeGame();
+    });
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColor.primaryColor,
       appBar: AppBar(
-        title: Text("Hangman"),
+        title: Text(
+          "Hangman",
+          style: TextStyle(
+            color: AppColor.textPrimary,
+            fontSize: 20,
+          ),
+        ),
         elevation: 0,
         centerTitle: true,
         backgroundColor: AppColor.primaryColor,
       ),
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Center(
-            child: Stack(
-              children: [
-                //let's make the figure widget
-                //let's add the images to the asset folder
-                //Okey now we will create a Game class
-                //Now the figure will be built according to the number of tries
-                figureImage(Game.tries >= 0, "assets/hang.png"),
-                figureImage(Game.tries >= 1, "assets/head.png"),
-                figureImage(Game.tries >= 2, "assets/body.png"),
-                figureImage(Game.tries >= 3, "assets/ra.png"),
-                figureImage(Game.tries >= 4, "assets/la.png"),
-                figureImage(Game.tries >= 5, "assets/rl.png"),
-                figureImage(Game.tries >= 6, "assets/ll.png"),
-              ],
+      body: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: MediaQuery.of(context).size.height - kToolbarHeight,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+          // Game Status Display
+          if (Game.isGameOver())
+            Padding(
+              padding: EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Text(
+                    Game.hasWon() ? "YOU WON!" : "YOU LOST!",
+                    style: TextStyle(
+                      color: Game.hasWon() ? AppColor.successColor : AppColor.errorColor,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 12),
+                  Text(
+                    "The word was: ${Game.currentWord}",
+                    style: TextStyle(
+                      color: AppColor.textPrimary,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  SizedBox(height: 15),
+                  ElevatedButton.icon(
+                    onPressed: _restartGame,
+                    icon: Icon(Icons.refresh, size: 20),
+                    label: Text(
+                      "Play Again",
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColor.textPrimary,
+                      foregroundColor: Game.hasWon() ? AppColor.successColor : AppColor.errorColor,
+                      padding: EdgeInsets.symmetric(horizontal: 25, vertical: 12),
+                      elevation: 4,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          // Word Display with proper letter revealing
+          Padding(
+            padding: EdgeInsets.all(20),
+            child: Text(
+              Game.getDisplayWord(),
+              style: TextStyle(
+                color: AppColor.textPrimary,
+                fontSize: 42,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 8,
+              ),
             ),
           ),
 
-          //Now we will build the Hidden word widget
-          //now let's go back to the Game class and add
-          // a new variable to store the selected character
-          /* and check if it's on the word */
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: word
-                .split('')
-                .map((e) => letter(e.toUpperCase(),
-                    !Game.selectedChar.contains(e.toUpperCase())))
-                .toList(),
+          // Wrong Guesses Counter
+          Text(
+            "Wrong: ${Game.wrongTries}/6",
+            style: TextStyle(
+              color: AppColor.textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w500,
+            ),
           ),
 
-          //Now let's build the Game keyboard
+          // Letters already guessed
+          if (Game.selectedChar.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.all(10),
+              child: Text(
+                "Guessed: ${Game.selectedChar.join(" ")}",
+                style: TextStyle(
+                  color: AppColor.textSecondary,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+
+          // Game keyboard
           SizedBox(
             width: double.infinity,
             height: 250.0,
@@ -113,16 +183,16 @@ class _HomeAppState extends State<HomeApp> {
               crossAxisSpacing: 8.0,
               padding: EdgeInsets.all(8.0),
               children: alphabets.map((e) {
+                bool isSelected = Game.selectedChar.contains(e);
+                bool isCorrect = isSelected && Game.currentWord.contains(e);
+                bool isWrong = isSelected && !Game.currentWord.contains(e);
+                
                 return RawMaterialButton(
-                  onPressed: Game.selectedChar.contains(e)
-                      ? null // we first check that we didn't selected the button before
+                  onPressed: isSelected || Game.isGameOver()
+                      ? null
                       : () {
                           setState(() {
-                            Game.selectedChar.add(e);
-                            print(Game.selectedChar);
-                            if (!word.split('').contains(e.toUpperCase())) {
-                              Game.tries++;
-                            }
+                            Game.guessLetter(e);
                           });
                         },
                   shape: RoundedRectangleBorder(
@@ -131,19 +201,25 @@ class _HomeAppState extends State<HomeApp> {
                   child: Text(
                     e,
                     style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 30.0,
-                      fontWeight: FontWeight.bold,
+                      color: AppColor.textPrimary,
+                      fontSize: 24.0,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                  fillColor: Game.selectedChar.contains(e)
-                      ? Colors.black87
-                      : Colors.blue,
+                  fillColor: isWrong 
+                      ? AppColor.errorColor 
+                      : isCorrect 
+                          ? AppColor.successColor 
+                          : isSelected 
+                              ? Colors.grey[600]
+                              : AppColor.accentColor,
                 );
               }).toList(),
             ),
           )
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
